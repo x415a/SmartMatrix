@@ -1,10 +1,18 @@
 #include "effects.h"
+#include "HardwareSerial.h"
+#include "button.h"
+#include "controls.h"
+#include "potentiometer.h"
+#include "clock.h"
+
 
 template <uint8_t N>
 Effect* _getEffectByNumber(Effect* (&)[N], uint8_t);
+template <uint8_t N>
+uint8_t _getEffectsCount(Effect* (&)[N]);
 
-static uint8_t _current_effect = 1;
-static Effect* _effects_list[3];
+static uint8_t _current_effect = 0;
+static Effect* _effects_queue[4], * _effects_storage[5];
 
 Blackout::Blackout() {}
 
@@ -18,8 +26,7 @@ void Blackout::exit() {
   powerOn();
 }
 
-void Blackout::event(uint8_t event_type) {
-}
+void Blackout::event(uint8_t event_type) {}
 
 void Blackout::update() {}
 
@@ -70,7 +77,7 @@ void StaticAmbient::enter() {
 void StaticAmbient::exit() {}
 
 
-Ambient::Ambient() : StaticAmbient(), fill(false), led(0), last_update(0), beta(0) {}
+Ambient::Ambient(): fill(false), led(0), last_update(0), beta(0) {}
 
 void Ambient::update() {
   if (!fill) {
@@ -108,27 +115,140 @@ void Ambient::enter() {
 }
 
 
+Clock::Clock() {}
+
+void Clock::enter() {
+    setBrightness(getPtInterpolatedValue(0, 255));
+    refreshMatrix();
+}
+
+
+void Clock::exit() {
+    clearMatrix(false);
+    resetBrightness();
+}
+
+void Clock::update() {
+    updateCommonClock();
+}
+
+void Clock::event(uint8_t event_type) {
+}
+
+
+Alarm::Alarm(): hour(ALARM_CLOCK_HOUR), mins(ALARM_CLOCK_MIN), duration(ALARM_CLOCK_DUR),
+waiting(ALARM_CLOCK_STAY_AFTER_DUR), color(CRGB(ALARM_CLOCK_COLOR)) {
+    updateStartTime();
+}
+
+void Alarm::enter() {
+    clearMatrix(true);
+    fillMatrix(color);
+    setBrightness(0);
+    powerOn();
+#ifdef DEBUG
+    Serial.println("ALR: started");
+#endif
+}
+
+void Alarm::exit() {
+    #ifdef DEBUG
+    Serial.println("ALR: ended");
+    #endif
+    resetMatrix();
+}
+
+void Alarm::abort() {
+  aborted = getCurrentDayMinutes() < end_time;
+}
+
+
+void Alarm::update() {
+  uint16_t cur_min = getCurrentDayMinutes();
+  if (last_update == cur_min) {
+    return;
+  }
+  last_update = cur_min;
+
+  if (cur_min < end_time) {
+    // TODO: Добавить переход через полночь
+    setBrightness((uint8_t) ((cur_min - start_time) * 255.0 / (duration - 1)));
+    refreshMatrix();
+  }
+}
+
+bool Alarm::isReady() {
+    uint16_t cur_min = getCurrentDayMinutes();
+    if (cur_min < start_time || cur_min >= end_time) {
+        aborted = false;
+    }
+    return enabled && !aborted && start_time <= cur_min && cur_min < end_time;
+}
+
+bool Alarm::isEnded() {
+    return aborted || getCurrentDayMinutes() >= (end_time + waiting) % 1440;
+}
+
+void Alarm::event(uint8_t event_type) {}
+
+
+void Alarm::updateStartTime() {
+    start_time = hour * 60 + mins;
+    start_time = (start_time > duration) ? start_time - duration : 1440 - duration + start_time;
+    end_time = (start_time + duration) % 1440;
+}
+
+
 void initEffects() {
-  #ifdef DEBUG
-  Serial.println("EFF: init");
-  #endif
-  // _effects_list[0] = new Blackout();
-  _effects_list[1] = new Ambient();
-  // _effects_list[2] = new StaticAmbient();
+    #ifdef DEBUG
+    Serial.println("EFF: init");
+    #endif
+
+    _effects_storage[0] = _effects_queue[0] = new Blackout();
+    _effects_storage[1] = _effects_queue[1] = new Clock();
+    _effects_storage[2] = _effects_queue[2] = new Ambient();
+    _effects_storage[3] = _effects_queue[3] = new StaticAmbient();
+    _effects_storage[4] = new Alarm();
+}
+
+
+void setEffectByIndex(uint8_t index) {
+  _current_effect = index % _getEffectsCount(_effects_queue);
 }
 
 
 Effect* nextEffect() {
-  return _getEffectByNumber(_effects_list, ++_current_effect);
+  return _getEffectByNumber(_effects_queue, ++_current_effect);
+}
+
+
+Effect* previousEffect() {
+  return _getEffectByNumber(_effects_queue, --_current_effect);
 }
 
 
 Effect* getCurrentEffect() {
-  return _getEffectByNumber(_effects_list, _current_effect);
+  return _getEffectByNumber(_effects_queue, _current_effect);
 }
 
 
 template <uint8_t N>
 Effect* _getEffectByNumber(Effect* (&arr)[N], uint8_t num) {
   return arr[num % N];
+}
+
+
+template <uint8_t N>
+uint8_t _getEffectsCount(Effect* (&arr)[N]) {
+  return N;
+}
+
+
+Effect* findEffectById(const void* targetId) {
+  for (uint8_t i = 0; i < _getEffectsCount(_effects_storage); i++) {
+    if (_effects_storage[i] != nullptr && _effects_storage[i]->getTypeId() == targetId) {
+      return _effects_storage[i];
+    }
+  }
+  return nullptr;
 }

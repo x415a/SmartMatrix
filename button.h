@@ -2,7 +2,6 @@
 
 #include "Arduino.h"
 #include "define.h"
-#include "controls.h"
 
 #ifdef DEBUG
 // #define ENABLE_BUTTON_DEBUG

@@ -1,4 +1,6 @@
 #include "button.h"
+#include "controls.h"
+#include "clock.h"
 
 
 struct Button;
@@ -167,7 +169,7 @@ void _update(Button (&arr)[N]) {
 
   for (int i = 0; i < N; ++i) {
     if (event_type = buttons[i].update()) {
-      #ifdef DEBUG
+      #ifdef ENABLE_BUTTON_DEBUG
       Serial.print("BTN: ");
       Serial.print(buttons[i].id);
       Serial.print(" click! ev: ");

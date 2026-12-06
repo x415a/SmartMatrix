@@ -2,7 +2,6 @@
 
 
 static RTC_DS1307 rtc;
-static CRGB const alarm_color = CRGB(ALARM_CLOCK_COLOR);
 static uint8_t alarm_started = false, alarm_aborted = false;
 static uint16_t start_time = ALARM_CLOCK_HOUR * 60 + ALARM_CLOCK_MIN - ALARM_CLOCK_DUR;
 
@@ -12,7 +11,6 @@ void _drawClockNumber(uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, CRGB const &)
 void _drawPair(uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, CRGB const &);
 void _drawSecondsIndicator(uint8_t, uint8_t, uint8_t, CRGB const &);
 void _drawClock(CRGB const &);
-uint16_t _getCurrentDayMinutes();
 
 
 void initClock() {
@@ -36,7 +34,7 @@ void initClock() {
   Serial.println(rtc.now().timestamp());
 
   #ifdef ALARM_CLOCK
-  Serial.println("ALR: enabled " STRMACRO(ALARM_CLOCK_HOUR) "h " STRMACRO(ALARM_CLOCK_MIN) "m");
+  Serial.println("ALR: " STRMACRO(ALARM_CLOCK_HOUR) "h " STRMACRO(ALARM_CLOCK_MIN) "m");
   #endif
   #endif
 }
@@ -54,52 +52,6 @@ void abortAlarmClock() {
 
 uint32_t getMillisDelay(uint32_t time) {
   return millis() - time;
-}
-
-
-bool checkAlarmClock() {
-  uint16_t cur_min = _getCurrentDayMinutes();
-  if (alarm_aborted && cur_min < start_time + ALARM_CLOCK_DUR) {
-    return false;
-  }
-  if (alarm_started) {
-    return true;
-  }
-
-  if (start_time <= cur_min && cur_min <= start_time + ALARM_CLOCK_DUR) {
-    #ifdef DEBUG
-    Serial.println("ALR: started");
-    #endif
-    return alarm_started = true;
-  }
-  return false;
-}
-
-
-bool updateAlarmClock() {
-  static uint16_t last_update = UINT16_MAX;
-  uint16_t cur_min = _getCurrentDayMinutes();
-
-  if (last_update == cur_min) {
-    return true;
-  }
-  last_update = cur_min;
-
-  if (cur_min <= start_time + ALARM_CLOCK_DUR) {
-    setBrightness((uint32_t) (cur_min - start_time) * 255 / ALARM_CLOCK_DUR);
-    fillMatrix(alarm_color);
-    refreshMatrix();
-  } else if (cur_min - start_time - ALARM_CLOCK_DUR <= ALARM_CLOCK_STAY_AFTER_DUR) {
-  } else {
-    resetMatrix();
-
-    #ifdef DEBUG
-    Serial.println("ALR: ended");
-    #endif
-
-    return alarm_started = false;
-  }
-  return true;
 }
 
 
@@ -170,6 +122,7 @@ void _drawSecondsIndicator(uint8_t h_end_x, uint8_t h_end_y, uint8_t seconds, CR
   }
 }
 
+
 void _drawClock(CRGB const &color) {
   static uint8_t last_draw = 0;
 
@@ -180,7 +133,7 @@ void _drawClock(CRGB const &color) {
   last_draw = getMillisDelay(0) / 1024 % 2;
   clearMatrix();
 
-  uint16_t cur_min = _getCurrentDayMinutes();
+  uint16_t cur_min = getCurrentDayMinutes();
   uint8_t hr = cur_min / 60,
   mn = cur_min - hr * 60,
   h = 5,
@@ -213,7 +166,7 @@ void _drawClock(CRGB const &color) {
 }
 
 
-uint16_t _getCurrentDayMinutes() {
+uint16_t getCurrentDayMinutes() {
   DateTime current_time = DateTime(rtc.now().unixtime());
   return (uint16_t) current_time.hour() * 60 + current_time.minute();
 }

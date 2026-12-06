@@ -23,4 +23,5 @@ bool updateAlarmClock();
 void abortAlarmClock();
 void updateCommonClock();
 uint32_t getClockTimestamp();
+uint16_t getCurrentDayMinutes();
 void initClock();

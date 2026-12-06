@@ -20,14 +20,13 @@ void setup() {
 
   initErrorIndicator();
   initButtons();
-  initControls();
   initMatrix();
   initClock();
   initPotentiometer();
   initLCD();
   initEffects();
+  initControls();
   readyBlink();
-  powerOff();
 }
 
 

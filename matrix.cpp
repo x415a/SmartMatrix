@@ -30,6 +30,12 @@ void _matrixCalibrate() {
 }
 
 
+uint8_t _getBrightnessCorrection(uint8_t v) {
+  static const float _brt_log = log(256);
+  return 1 + (MTX_BRIGHTNESS - 1) * (1 - log(255 - v + 1) / _brt_log);
+}
+
+
 void initMatrix() {
   FastLED.addLeds<MTX_CHIPSET, MTX_PIN, MTX_CLR_ORDER>(MATRIX, MTX_NUM_LEDS);
 
@@ -114,8 +120,7 @@ uint8_t getBrightness() {
 
 
 void setBrightness(uint8_t value) {
-  static const float _brt_log = log(256);
-  FastLED.setBrightness(brightness = (1 + (MTX_BRIGHTNESS - 1) * (1 - log(255 - value + 1) / _brt_log)));
+  FastLED.setBrightness(_getBrightnessCorrection(brightness = value));
 }
 
 
